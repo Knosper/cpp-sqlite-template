@@ -1,5 +1,3 @@
-cpp-sqlite-template
-
 cpp-sqlite-template is a lightweight local network template written in C++14.
 
 ## Current Features
