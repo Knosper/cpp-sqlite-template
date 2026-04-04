@@ -1,14 +1,39 @@
-let data = {
-  stats: {
-    hosts: 0,
-    ports: 0,
-    services: 0,
-    lastData: "",
-  },
-  data: [],
-  hosts: [],
-  ports: [],
-};
+function createDefaultDashboardData() {
+  return {
+    stats: {
+      hosts: 0,
+      ports: 0,
+      services: 0,
+      lastData: "",
+    },
+    data: [],
+    hosts: [],
+    ports: [],
+  };
+}
+
+let data = createDefaultDashboardData();
+
+function normalizeDashboardPayload(payload) {
+  if (!payload || typeof payload !== "object") {
+    return createDefaultDashboardData();
+  }
+
+  const stats =
+    payload.stats && typeof payload.stats === "object" ? payload.stats : {};
+
+  return {
+    stats: {
+      hosts: Number.isFinite(stats.hosts) ? stats.hosts : 0,
+      ports: Number.isFinite(stats.ports) ? stats.ports : 0,
+      services: Number.isFinite(stats.services) ? stats.services : 0,
+      lastData: typeof stats.lastData === "string" ? stats.lastData : "",
+    },
+    data: Array.isArray(payload.data) ? payload.data : [],
+    hosts: Array.isArray(payload.hosts) ? payload.hosts : [],
+    ports: Array.isArray(payload.ports) ? payload.ports : [],
+  };
+}
 
 async function checkHealth() {
   try {
@@ -65,10 +90,18 @@ function renderHealthStatus(payload) {
 
   if (!statusEl || !banner) return;
 
-  const status = payload.status || "unknown";
-  const db = payload.checks?.database || "unknown";
-  const feature = payload.checks?.feature || "unknown";
-  const message = payload.message || "";
+  const safePayload = payload && typeof payload === "object" ? payload : {};
+  const checks =
+    safePayload.checks && typeof safePayload.checks === "object"
+      ? safePayload.checks
+      : {};
+  const status =
+    typeof safePayload.status === "string" ? safePayload.status : "unknown";
+  const db = typeof checks.database === "string" ? checks.database : "unknown";
+  const feature =
+    typeof checks.feature === "string" ? checks.feature : "unknown";
+  const message =
+    typeof safePayload.message === "string" ? safePayload.message : "";
 
   statusEl.textContent = `API Status: ${status} | DB: ${db} | Feature: ${feature}`;
   banner.classList.remove("hidden");
@@ -86,7 +119,7 @@ async function loadDashboard() {
 
     const payload = await res.json();
 
-    data = payload;
+    data = normalizeDashboardPayload(payload);
     renderAll();
   } catch (error) {
     showApiError("Backend not reachable", error);
@@ -94,23 +127,31 @@ async function loadDashboard() {
 }
 
 function renderStats() {
-  document.getElementById("hostCount").textContent = data.stats.hosts ?? 0;
-  document.getElementById("portCount").textContent = data.stats.ports ?? 0;
-  document.getElementById("serviceCount").textContent =
-    data.stats.services ?? 0;
-  document.getElementById("data").textContent = data.stats.lastData || "-";
+  const hostCount = document.getElementById("hostCount");
+  const portCount = document.getElementById("portCount");
+  const serviceCount = document.getElementById("serviceCount");
+  const lastData = document.getElementById("data");
+  const stats = data.stats && typeof data.stats === "object" ? data.stats : {};
+
+  if (hostCount) hostCount.textContent = stats.hosts ?? 0;
+  if (portCount) portCount.textContent = stats.ports ?? 0;
+  if (serviceCount) serviceCount.textContent = stats.services ?? 0;
+  if (lastData) lastData.textContent = stats.lastData || "-";
 }
 
 function renderFeatures() {
   const featureList = document.getElementById("featureList");
+  if (!featureList) return;
+
+  const entries = Array.isArray(data.data) ? data.data : [];
   featureList.innerHTML = "";
 
-  if (!data.data.length) {
+  if (!entries.length) {
     featureList.innerHTML = `<div class="list-item"><span>No entries</span></div>`;
     return;
   }
 
-  data.data.forEach((feature) => {
+  entries.forEach((feature) => {
     const row = document.createElement("div");
     row.className = "list-item";
     row.innerHTML = `
@@ -123,14 +164,17 @@ function renderFeatures() {
 
 function renderHosts() {
   const hostList = document.getElementById("hostList");
+  if (!hostList) return;
+
+  const hosts = Array.isArray(data.hosts) ? data.hosts : [];
   hostList.innerHTML = "";
 
-  if (!data.hosts.length) {
+  if (!hosts.length) {
     hostList.innerHTML = `<div class="list-item"><span>No entries</span></div>`;
     return;
   }
 
-  data.hosts.forEach((host) => {
+  hosts.forEach((host) => {
     const row = document.createElement("div");
     row.className = "list-item";
     row.innerHTML = `
@@ -142,6 +186,8 @@ function renderHosts() {
 }
 
 function renderPortsHeader(portTable) {
+  if (!portTable) return;
+
   portTable.innerHTML = `
         <div class="table-row table-header">
             <span>Host</span>
@@ -164,9 +210,12 @@ function appendPortRow(portTable, entry) {
 
 function renderPorts() {
   const portTable = document.getElementById("portTable");
+  if (!portTable) return;
+
+  const ports = Array.isArray(data.ports) ? data.ports : [];
   renderPortsHeader(portTable);
 
-  if (!data.ports.length) {
+  if (!ports.length) {
     const row = document.createElement("div");
     row.className = "table-row";
     row.innerHTML = `
@@ -178,7 +227,7 @@ function renderPorts() {
     return;
   }
 
-  data.ports.forEach((entry) => appendPortRow(portTable, entry));
+  ports.forEach((entry) => appendPortRow(portTable, entry));
 }
 
 function renderAll() {
@@ -189,13 +238,20 @@ function renderAll() {
 }
 
 function bindEvents() {
-  document.getElementById("refreshBtn").addEventListener("click", () => {
-    loadDashboard();
-  });
+  const refreshBtn = document.getElementById("refreshBtn");
+  const featureBtn = document.getElementById("featureBtn");
 
-  document.getElementById("featureBtn").addEventListener("click", () => {
-    alert("Feature will be added later via API");
-  });
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", () => {
+      loadDashboard();
+    });
+  }
+
+  if (featureBtn) {
+    featureBtn.addEventListener("click", () => {
+      alert("Feature will be added later via API");
+    });
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
