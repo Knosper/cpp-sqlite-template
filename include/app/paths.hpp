@@ -1,0 +1,8 @@
+#ifndef APP_PATHS_HPP
+#define APP_PATHS_HPP
+
+#include <string>
+
+std::string get_executable_dir();
+
+#endif

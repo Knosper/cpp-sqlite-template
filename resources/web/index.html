@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LSM Dashboard</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <h1>LSM</h1>
+            <nav>
+                <a href="#" class="active">Dashboard</a>
+                <a href="#">Feature Data</a>
+                <a href="#">Hosts</a>
+                <a href="#">Ports</a>
+                <a href="#">Settings</a>
+            </nav>
+        </aside>
+
+        <main class="content">
+            <header class="topbar">
+                <div>
+                    <h2>Dashboard</h2>
+                    <p>Local app template</p>
+                    <p id="status">API Status: loading...</p>
+                    <div id="statusBanner" class="status-banner hidden"></div>
+                </div>
+                <div class="topbar-actions">
+                    <button id="refreshBtn">Refresh</button>
+                    <button id="featureBtn">Start Feature</button>
+                </div>
+            </header>
+
+            <section class="cards">
+                <div class="card stat-card">
+                    <h3>Hosts</h3>
+                    <p id="hostCount">0</p>
+                </div>
+                <div class="card stat-card">
+                    <h3>Open Ports</h3>
+                    <p id="portCount">0</p>
+                </div>
+                <div class="card stat-card">
+                    <h3>Services</h3>
+                    <p id="serviceCount">0</p>
+                </div>
+                <div class="card stat-card">
+                    <h3>Data</h3>
+                    <p id="data">-</p>
+                </div>
+            </section>
+
+            <section class="grid">
+                <div class="card panel">
+                    <h3>Feature Data</h3>
+                    <div id="featureList"></div>
+                </div>
+
+                <div class="card panel">
+                    <h3>Hosts</h3>
+                    <div id="hostList"></div>
+                </div>
+            </section>
+
+            <section class="card panel">
+                <h3>Ports / Services</h3>
+                <div id="portTable"></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
