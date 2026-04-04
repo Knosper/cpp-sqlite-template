@@ -94,7 +94,7 @@ AppConfig make_default_config()
     cfg.host      = "127.0.0.1";
     cfg.port      = 8080;
     std::string base = get_executable_dir();
-    cfg.db_path   = join_path(base, "lsm.db");
+    cfg.db_path   = join_path(base, "app.db");
     cfg.web_dir   = join_path(base, "resources/web");
     cfg.log_level = "info";
     cfg.log_file  = "";

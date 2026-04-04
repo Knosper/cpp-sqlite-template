@@ -17,7 +17,7 @@ static bool parse_cli(int argc, char* argv[], std::string& config_path)
 {
     const std::string default_config = join_path(get_executable_dir(), "conf.ini");
 
-    cxxopts::Options options("lsm", "LSM Server");
+    cxxopts::Options options("app", "Local app server");
     options.add_options()("c,config", "Path to config file",
                           cxxopts::value<std::string>()->default_value(default_config))(
         "h,help", "Show help");
@@ -46,13 +46,11 @@ static int run_server(Server& server, const AppConfig& config, ShutdownControlle
 {
     if (!server.bind(config.host, config.port))
     {
-        log_error("Failed to start server on " + config.host + ":" +
-                  std::to_string(config.port));
+        log_error("Failed to start server on " + config.host + ":" + std::to_string(config.port));
         return 1;
     }
 
-    log_info("Server running on http://" + config.host + ":" +
-             std::to_string(config.port));
+    log_info("Server running on http://" + config.host + ":" + std::to_string(config.port));
 
     std::thread watcher = shutdown.start_watcher(server);
 
@@ -79,7 +77,7 @@ int main(int argc, char* argv[])
         if (!parse_cli(argc, argv, config_path))
             return 0;
 
-        log_info("Starting LSM server");
+        log_info("Starting app server");
         log_info("Using config: " + config_path);
         AppConfig config = load_config(config_path);
 
