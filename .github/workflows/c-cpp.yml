@@ -1,0 +1,64 @@
+name: C++ CI
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'third_party/**'
+      - 'resources/app.rc'
+      - 'Makefile'
+      - '.github/workflows/c-cpp.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y curl
+
+      - name: Build
+        run: make
+
+      - name: Run server
+        run: ./lsm & echo $! > /tmp/dev_server.pid && sleep 2
+
+      - name: Test health endpoint
+        run: curl -f http://127.0.0.1:8080/api/health
+
+      - name: Kill dev server
+        run: kill $(cat /tmp/dev_server.pid) 2>/dev/null || true
+
+      - name: Build release
+        run: make release
+
+      - name: Run release server
+        run: cd release && ./lsm & echo $! > /tmp/release_server.pid && sleep 2
+
+      - name: Test release health endpoint
+        run: curl -f http://127.0.0.1:8080/api/health
+
+      - name: Kill release server
+        run: kill $(cat /tmp/release_server.pid) 2>/dev/null || true
+
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils make
+
+      - name: Build
+        shell: msys2 {0}
+        run: make
+
+      - name: Build release
+        shell: msys2 {0}
+        run: make release

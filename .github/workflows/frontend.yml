@@ -1,0 +1,20 @@
+name: Frontend CI
+
+on:
+  pull_request:
+    paths:
+      - 'resources/web/**'
+      - '.github/workflows/frontend.yml'
+
+jobs:
+  lint-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install linters
+        run: npm install --no-save htmlhint
+      - name: Lint HTML
+        run: npx htmlhint resources/web/index.html
