@@ -1,4 +1,12 @@
-cpp-sqlite-template is a lightweight local network template written in C++14.
+cpp-sqlite-template is a lightweight C++14 template for building local web-based tools with an embedded SQLite database and HTTP API.
+
+## Use Cases
+
+This template is useful for:
+
+- Local monitoring tools
+- Internal dashboards
+- Self-hosted utilities with a web UI
 
 ## Current Features
 
@@ -17,6 +25,18 @@ cpp-sqlite-template is a lightweight local network template written in C++14.
 * **http/** – HTTP server and API endpoints
 * **feature/** – Optional external feature integration hooks
 * **health/** – System status checks
+
+## Extending
+
+To add new features:
+
+- Add database schema in `db/schema.cpp`
+- Add logic in `service/`
+- Expose via HTTP in `http/routes.cpp`
+- Extend frontend in `resources/web`
+
+The project follows a simple flow:
+DB → Service → HTTP → Frontend
 
 ## Building
 
@@ -46,8 +66,8 @@ make release-windows
 ## Running
 
 ```bash
-./lsm           # Linux
-./lsm.exe       # Windows
+./app          # Linux
+./app.exe       # Windows
 ```
 
 The server starts on `http://127.0.0.1:8080` by default.
@@ -55,19 +75,19 @@ The server starts on `http://127.0.0.1:8080` by default.
 Use `-c <path>` to specify a config file explicitly:
 
 ```bash
-./lsm -c /path/to/conf.ini
+./app -c /path/to/conf.ini
 ```
 
 ## Runtime Directory Layout
 
-template uses a consistent layout. All runtime files live next to the executable or next to `conf.ini`.
+the template uses a consistent layout. All runtime files live next to the executable or next to `conf.ini`.
 
 ### Development Layout (Repo Root)
 
 ```
-./lsm
+./app
 ./conf.ini
-./lsm.db
+./app.db
 ./resources/web/
 ```
 
@@ -75,9 +95,9 @@ template uses a consistent layout. All runtime files live next to the executable
 
 ```
 release/
-├── lsm / lsm.exe
+├── app / app.exe
 ├── conf.ini
-├── lsm.db
+├── app.db
 └── resources/
     └── web/
 ```
@@ -85,7 +105,7 @@ release/
 Run from inside `release/`:
 
 ```bash
-cd release && ./lsm
+cd release && ./app
 ```
 
 ### Portability
@@ -107,10 +127,10 @@ The Windows build uses **static linking** (`-static`, `-static-libgcc`, `-static
 ```ini
 host=127.0.0.1
 port=8080
-db_path=./lsm.db
+db_path=./app.db
 web_dir=./resources/web
 log_level=info
-# log_file=./lsm.log
+# log_file=./app.log
 ```
 
 ## API Reference
