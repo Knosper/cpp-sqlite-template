@@ -1,4 +1,4 @@
-NAME = lsm
+NAME = app
 
 CC = gcc
 CXX = g++
@@ -66,10 +66,10 @@ $(CONF_FILE):
 	@if [ ! -f "$(CONF_FILE)" ]; then \
 		echo "host=127.0.0.1" > $(CONF_FILE); \
 		echo "port=8080" >> $(CONF_FILE); \
-		echo "db_path=./lsm.db" >> $(CONF_FILE); \
+		echo "db_path=./app.db" >> $(CONF_FILE); \
 		echo "web_dir=./resources/web" >> $(CONF_FILE); \
 		echo "log_level=info" >> $(CONF_FILE); \
-		echo "# log_file=./lsm.log" >> $(CONF_FILE); \
+		echo "# log_file=./app.log" >> $(CONF_FILE); \
 		echo "Created default $(CONF_FILE)"; \
 	fi
 
@@ -88,10 +88,10 @@ build/appres.o: $(RES)
 define MAKE_RELEASE_CONF
 	echo "host=127.0.0.1" > $(RELEASE_DIR)/conf.ini
 	echo "port=8080" >> $(RELEASE_DIR)/conf.ini
-	echo "db_path=./lsm.db" >> $(RELEASE_DIR)/conf.ini
+	echo "db_path=./app.db" >> $(RELEASE_DIR)/conf.ini
 	echo "web_dir=./resources/web" >> $(RELEASE_DIR)/conf.ini
 	echo "log_level=info" >> $(RELEASE_DIR)/conf.ini
-	echo "# log_file=./lsm.log" >> $(RELEASE_DIR)/conf.ini
+	echo "# log_file=./app.log" >> $(RELEASE_DIR)/conf.ini
 endef
 
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
@@ -130,7 +130,7 @@ clean:
 fclean: clean
 	rm -f $(TARGET)
 	rm -rf $(RELEASE_DIR)
-	rm -f lsm.db
+	rm -f app.db
 
 re: fclean all
 
