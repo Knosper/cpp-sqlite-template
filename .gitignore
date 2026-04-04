@@ -32,5 +32,4 @@
 /data/
 /release/
 conf.ini
-lsm
-lsm.db
+app
