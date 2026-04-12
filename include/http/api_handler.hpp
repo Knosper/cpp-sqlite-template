@@ -18,12 +18,12 @@ void handle_api_request(httplib::Response& res, const std::string& route, Handle
 {
     try
     {
-        set_json_response(res, http_status::ok, handler());
+        set_json_response(res, http_status::OK, handler());
     }
     catch (const std::exception& e)
     {
         log_error(route + " failed: " + e.what());
-        set_json_error(res, http_status::internal_server_error, "internal_error",
+        set_json_error(res, http_status::INTERNAL_SERVER_ERROR, "internal_error",
                        "An unexpected error occurred");
     }
 }

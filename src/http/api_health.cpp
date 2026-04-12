@@ -6,20 +6,20 @@
 
 static void resolve_app_status(HealthResult& result)
 {
-    if (result.database_status == HealthCheckStatus::Error)
+    if (result.database_status == HealthCheckStatus::ERROR)
     {
-        result.app_status = AppStatus::Error;
+        result.app_status = AppStatus::ERROR;
         result.message = "database unavailable";
     }
-    else if (result.feature_status == HealthCheckStatus::Missing)
+    else if (result.feature_status == HealthCheckStatus::MISSING)
     {
-        result.app_status = AppStatus::Degraded;
+        result.app_status = AppStatus::DEGRADED;
         result.message = "feature not available";
         log_warn("Health check: feature not available");
     }
     else
     {
-        result.app_status = AppStatus::Ok;
+        result.app_status = AppStatus::OK;
     }
 }
 
@@ -28,7 +28,7 @@ static HealthCheckStatus check_database_health(sqlite3* handle)
     if (handle == nullptr)
     {
         log_error("Health check: database handle is null");
-        return HealthCheckStatus::Error;
+        return HealthCheckStatus::ERROR;
     }
 
     sqlite3_stmt* stmt = nullptr;
@@ -38,7 +38,7 @@ static HealthCheckStatus check_database_health(sqlite3* handle)
         log_error(std::string("Health check: sqlite3_prepare_v2 failed: ") +
                   sqlite3_errmsg(handle));
         sqlite3_finalize(stmt);
-        return HealthCheckStatus::Error;
+        return HealthCheckStatus::ERROR;
     }
 
     rc = sqlite3_step(stmt);
@@ -47,16 +47,16 @@ static HealthCheckStatus check_database_health(sqlite3* handle)
         log_error(std::string("Health check: sqlite3_step failed (code ") + std::to_string(rc) +
                   "): " + sqlite3_errmsg(handle));
         sqlite3_finalize(stmt);
-        return HealthCheckStatus::Error;
+        return HealthCheckStatus::ERROR;
     }
 
     sqlite3_finalize(stmt);
-    return HealthCheckStatus::Ok;
+    return HealthCheckStatus::OK;
 }
 
 static HealthCheckStatus check_feature_health()
 {
-    return is_feature_available() ? HealthCheckStatus::Ok : HealthCheckStatus::Missing;
+    return is_feature_available() ? HealthCheckStatus::OK : HealthCheckStatus::MISSING;
 }
 
 HealthResult get_health_result(Database& db)

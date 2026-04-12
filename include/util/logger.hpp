@@ -5,10 +5,10 @@
 
 enum class LogLevel
 {
-    Debug,
-    Info,
-    Warn,
-    Error
+    DEBUG,
+    INFO,
+    WARN,
+    ERROR
 };
 
 void set_log_level(LogLevel level);

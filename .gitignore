@@ -33,3 +33,4 @@
 /release/
 conf.ini
 app
+app.db

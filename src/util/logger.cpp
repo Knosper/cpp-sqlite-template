@@ -10,7 +10,7 @@
 #include <mutex>
 #include <sstream>
 
-static LogLevel      g_log_level = LogLevel::Info;
+static LogLevel      g_log_level = LogLevel::INFO;
 static std::ofstream g_log_file;
 static std::mutex    g_log_mutex;
 
@@ -32,10 +32,10 @@ static std::string current_timestamp()
 static const char* level_tag(LogLevel level)
 {
     switch (level) {
-        case LogLevel::Debug: return "DEBUG";
-        case LogLevel::Info:  return "INFO";
-        case LogLevel::Warn:  return "WARN";
-        case LogLevel::Error: return "ERROR";
+        case LogLevel::DEBUG: return "DEBUG";
+        case LogLevel::INFO:  return "INFO";
+        case LogLevel::WARN:  return "WARN";
+        case LogLevel::ERROR: return "ERROR";
     }
     return "INFO";
 }
@@ -51,7 +51,7 @@ static void write_log(LogLevel level, const std::string& message)
                      + " [" + level_tag(level) + "] "
                      + message;
 
-    if (level == LogLevel::Error || level == LogLevel::Warn)
+    if (level == LogLevel::ERROR || level == LogLevel::WARN)
         std::cerr << line << "\n";
     else
         std::cout << line << "\n";
@@ -81,14 +81,14 @@ LogLevel parse_log_level(const std::string& value)
     std::string lower = value;
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](unsigned char c) { return std::tolower(c); });
-    if (lower == "debug") return LogLevel::Debug;
-    if (lower == "info")  return LogLevel::Info;
-    if (lower == "warn")  return LogLevel::Warn;
-    if (lower == "error") return LogLevel::Error;
-    return LogLevel::Info;
+    if (lower == "debug") return LogLevel::DEBUG;
+    if (lower == "info")  return LogLevel::INFO;
+    if (lower == "warn")  return LogLevel::WARN;
+    if (lower == "error") return LogLevel::ERROR;
+    return LogLevel::INFO;
 }
 
-void log_debug(const std::string& message) { write_log(LogLevel::Debug, message); }
-void log_info(const std::string& message)  { write_log(LogLevel::Info,  message); }
-void log_warn(const std::string& message)  { write_log(LogLevel::Warn,  message); }
-void log_error(const std::string& message) { write_log(LogLevel::Error, message); }
+void log_debug(const std::string& message) { write_log(LogLevel::DEBUG, message); }
+void log_info(const std::string& message)  { write_log(LogLevel::INFO,  message); }
+void log_warn(const std::string& message)  { write_log(LogLevel::WARN,  message); }
+void log_error(const std::string& message) { write_log(LogLevel::ERROR, message); }

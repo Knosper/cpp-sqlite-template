@@ -15,11 +15,11 @@
 // Throws on parse error.  Sets config_path on success.
 static bool parse_cli(int argc, char* argv[], std::string& config_path)
 {
-    const std::string default_config = join_path(get_executable_dir(), "conf.ini");
+    const std::string DEFAULT_CONFIG = join_path(get_executable_dir(), "conf.ini");
 
     cxxopts::Options options("app", "Local app server");
     options.add_options()("c,config", "Path to config file",
-                          cxxopts::value<std::string>()->default_value(default_config))(
+                          cxxopts::value<std::string>()->default_value(DEFAULT_CONFIG))(
         "h,help", "Show help");
 
     auto result = options.parse(argc, argv);

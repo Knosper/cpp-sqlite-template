@@ -34,11 +34,11 @@ static void register_error_handlers(httplib::Server& svr)
     svr.set_error_handler(
         [](const httplib::Request& req, httplib::Response& res)
         {
-            if (res.status == http_status::not_found && res.body.empty() &&
+            if (res.status == http_status::NOT_FOUND && res.body.empty() &&
                 (req.path == "/api" ||
                  (req.path.size() >= 5 && req.path.compare(0, 5, "/api/") == 0)))
             {
-                set_json_error(res, http_status::not_found, "not_found", "API endpoint not found");
+                set_json_error(res, http_status::NOT_FOUND, "not_found", "API endpoint not found");
             }
         });
 }
@@ -86,7 +86,7 @@ static void register_static_routes(httplib::Server& svr, AppContext& ctx)
                 std::string rel_path = normalise_separators(req.matches[1].str());
                 if (is_api_path(rel_path))
                 {
-                    set_json_error(res, http_status::not_found, "not_found",
+                    set_json_error(res, http_status::NOT_FOUND, "not_found",
                                    "API endpoint not found");
                     return;
                 }
