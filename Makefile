@@ -28,10 +28,11 @@ BUILD = build/release
 endif
 
 # Vendored headers are included with -isystem so that warnings in code we do
-# not own can never break the build under -Werror.
+# not own can never break the build under -Werror.  -Wnull-dereference is left
+# out on purpose: GCC 15 reports it inside inlined libstdc++/httplib code.
 INCLUDES = -Iinclude -isystem third_party -isystem third_party/sqlite3
 WARNINGS = -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast \
-	-Woverloaded-virtual -Wnull-dereference -Werror
+	-Woverloaded-virtual -Werror
 CXXFLAGS = $(OPT) $(WARNINGS) -MMD -MP -std=c++17 $(INCLUDES)
 SQLITE_CFLAGS = $(OPT) -MMD -MP -DSQLITE_DQS=0 -DSQLITE_THREADSAFE=1
 
