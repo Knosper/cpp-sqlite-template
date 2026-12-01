@@ -3,7 +3,6 @@
 
 #include "db/database.hpp"
 #include "db/schema.hpp"
-#include "util/logger.hpp"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -11,7 +10,6 @@
 // In-memory database with the application schema.
 inline void init_test_schema(Database& db)
 {
-    set_log_level(LogLevel::ERROR); // keep test output readable
     Connection conn = db.connect();
     init_schema(conn);
 }
