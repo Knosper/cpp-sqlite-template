@@ -12,6 +12,12 @@
 #ifndef WINVER
 #define WINVER 0x0A00 // Windows 10
 #endif
+// wingdi.h defines ERROR as a macro, which breaks the LogLevel::ERROR,
+// AppStatus::ERROR and HealthCheckStatus::ERROR enumerators.  This app uses
+// no GDI, so exclude it.
+#ifndef NOGDI
+#define NOGDI
+#endif
 #endif
 
 #endif
