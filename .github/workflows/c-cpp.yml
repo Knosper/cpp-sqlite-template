@@ -17,14 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y curl
-
       - name: Build
-        run: make
+        run: make -j$(nproc)
 
       - name: Run server
-        run: ./lsm & echo $! > /tmp/dev_server.pid && sleep 2
+        run: ./app & echo $! > /tmp/dev_server.pid && sleep 2
 
       - name: Test health endpoint
         run: curl -f http://127.0.0.1:8080/api/health
@@ -36,7 +33,7 @@ jobs:
         run: make release
 
       - name: Run release server
-        run: cd release && ./lsm & echo $! > /tmp/release_server.pid && sleep 2
+        run: cd release && ./app & echo $! > /tmp/release_server.pid && sleep 2
 
       - name: Test release health endpoint
         run: curl -f http://127.0.0.1:8080/api/health
@@ -57,7 +54,7 @@ jobs:
 
       - name: Build
         shell: msys2 {0}
-        run: make
+        run: make -j$(nproc)
 
       - name: Build release
         shell: msys2 {0}
