@@ -34,7 +34,9 @@ INCLUDES = -Iinclude -isystem third_party -isystem third_party/sqlite3
 WARNINGS = -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast \
 	-Woverloaded-virtual -Werror
 CXXFLAGS = $(OPT) $(WARNINGS) -MMD -MP -std=c++17 $(INCLUDES)
-SQLITE_CFLAGS = $(OPT) -MMD -MP -DSQLITE_DQS=0 -DSQLITE_THREADSAFE=1
+# sqlite3.c is vendored upstream code: its warnings are not ours to fix (e.g.
+# newer glibc's const-correct strchr/strrchr), so they are silenced with -w.
+SQLITE_CFLAGS = $(OPT) -w -MMD -MP -DSQLITE_DQS=0 -DSQLITE_THREADSAFE=1
 
 LDLIBS =
 LDFLAGS = $(LDFLAGS_SAN)
