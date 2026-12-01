@@ -1,8 +1,9 @@
 #ifndef APP_PATHS_HPP
 #define APP_PATHS_HPP
 
-#include <string>
+#include <filesystem>
 
-std::string get_executable_dir();
+// Directory that contains the running executable ("." if unknown).
+std::filesystem::path get_executable_dir();
 
 #endif
