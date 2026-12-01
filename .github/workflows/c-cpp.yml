@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'include/**'
+      - 'tests/**'
       - 'third_party/**'
       - 'resources/app.rc'
       - 'Makefile'
@@ -19,6 +20,9 @@ jobs:
 
       - name: Build
         run: make -j$(nproc)
+
+      - name: Unit and HTTP tests
+        run: make test -j$(nproc)
 
       - name: Run server
         run: ./app & echo $! > /tmp/dev_server.pid && sleep 2
@@ -41,6 +45,30 @@ jobs:
       - name: Kill release server
         run: kill $(cat /tmp/release_server.pid) 2>/dev/null || true
 
+  sanitizers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: ['address,undefined', 'thread']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tests with -fsanitize=${{ matrix.sanitize }}
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: make test -j$(nproc) SANITIZE=${{ matrix.sanitize }}
+
+  clang:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test with clang
+        run: make test -j$(nproc) CXX=clang++ CC=clang
+
   build-windows:
     runs-on: windows-latest
 
@@ -55,6 +83,10 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: make -j$(nproc)
+
+      - name: Unit and HTTP tests
+        shell: msys2 {0}
+        run: make test -j$(nproc)
 
       - name: Build release
         shell: msys2 {0}
