@@ -3,9 +3,7 @@
 
 #include "database.hpp"
 
-// Initialises the database schema (CREATE TABLE IF NOT EXISTS).
-// Must be called once before the HTTP server starts accepting requests
-// (single-threaded context — no Database::lock() required).
-void init_schema(Database& db);
+// Creates the tables if they do not exist yet.  Call once at startup.
+void init_schema(Connection& conn);
 
 #endif

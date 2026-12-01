@@ -6,42 +6,57 @@ WINDRES = windres
 
 UNAME_S := $(shell uname -s)
 
-CXXFLAGS = -O2 -Wall -Wextra -Werror -MMD -MP -std=c++14 -Iinclude -Ithird_party -Ithird_party/sqlite3
-SQLITE_CFLAGS = -O2 -MMD -MP -Iinclude -Ithird_party -Ithird_party/sqlite3 \
-	-Wno-unused-parameter -Wno-unused-but-set-variable
+# Build variants (each has its own object directory):
+#   make                                  optimised build      -> build/release
+#   make DEBUG=1                          -O0 -g build         -> build/debug
+#   make test SANITIZE=address,undefined  ASan + UBSan tests   -> build/san-address-undefined
+#   make test SANITIZE=thread             TSan tests           -> build/san-thread
+# After switching variants run `make re` (or delete ./app) so the binary is relinked.
+comma := ,
+ifdef SANITIZE
+# GCC's -Wmaybe-uninitialized gives false positives in libstdc++ (std::regex)
+# under sanitizer instrumentation, so it is not fatal in these builds.
+OPT = -O1 -g -fno-omit-frame-pointer -fsanitize=$(SANITIZE) -Wno-error=maybe-uninitialized
+BUILD = build/san-$(subst $(comma),-,$(SANITIZE))
+LDFLAGS_SAN = -fsanitize=$(SANITIZE)
+else ifdef DEBUG
+OPT = -O0 -g
+BUILD = build/debug
+else
+OPT = -O2
+BUILD = build/release
+endif
+
+# Vendored headers are included with -isystem so that warnings in code we do
+# not own can never break the build under -Werror.
+INCLUDES = -Iinclude -isystem third_party -isystem third_party/sqlite3
+WARNINGS = -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast \
+	-Woverloaded-virtual -Wnull-dereference -Werror
+CXXFLAGS = $(OPT) $(WARNINGS) -MMD -MP -std=c++17 $(INCLUDES)
+SQLITE_CFLAGS = $(OPT) -MMD -MP -DSQLITE_DQS=0 -DSQLITE_THREADSAFE=1
 
 LDLIBS =
-LDFLAGS =
+LDFLAGS = $(LDFLAGS_SAN)
 
 TARGET = $(NAME)
 CONF_FILE = conf.ini
 RELEASE_DIR = release
 
-SRC =	src/main.cpp \
-		src/app/config.cpp \
-		src/app/paths.cpp \
-		src/app/shutdown_controller.cpp \
-		src/db/database.cpp \
-		src/db/schema.cpp \
-		src/db/dashboard_repository.cpp \
-		src/http/server.cpp \
-		src/http/routes.cpp \
-		src/http/api_health.cpp \
-		src/http/responses.cpp \
-		src/service/dashboard_service.cpp \
-		src/service/health_service.cpp \
-		src/feature/feature.cpp \
-		src/util/path_utils.cpp \
-		src/util/logger.cpp
+# Every .cpp under src/ is built; main.cpp is left out of the test binary.
+SRC = $(sort $(wildcard src/*.cpp src/*/*.cpp))
+LIB_SRC = $(filter-out src/main.cpp,$(SRC))
+TEST_SRC = $(sort $(wildcard tests/*.cpp))
+
+OBJ = $(SRC:src/%.cpp=$(BUILD)/%.o)
+LIB_OBJ = $(LIB_SRC:src/%.cpp=$(BUILD)/%.o)
+TEST_OBJ = $(TEST_SRC:tests/%.cpp=$(BUILD)/tests/%.o)
+TEST_BIN = $(BUILD)/run_tests
 
 SQLITE_SRC = third_party/sqlite3/sqlite3.c
-SQLITE_OBJ = build/third_party/sqlite3/sqlite3.o
-
-OBJ = $(SRC:src/%.cpp=build/%.o)
+SQLITE_OBJ = $(BUILD)/third_party/sqlite3/sqlite3.o
 
 RES =
 RES_OBJ =
-DLLS =
 
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 	CXXFLAGS += -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNOGDI
@@ -49,8 +64,9 @@ ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 	LDFLAGS += -static -static-libgcc -static-libstdc++
 	LDLIBS += -lws2_32
 	TARGET = $(NAME).exe
+	TEST_BIN = $(BUILD)/run_tests.exe
 	RES = resources/app.rc
-	RES_OBJ = build/appres.o
+	RES_OBJ = $(BUILD)/appres.o
 endif
 
 all: $(TARGET) $(CONF_FILE)
@@ -68,17 +84,27 @@ $(CONF_FILE):
 	$(call WRITE_CONF,$(CONF_FILE))
 	@echo "Created default $(CONF_FILE)"
 
-build/%.o: src/%.cpp
-	mkdir -p $(dir $@)
+$(BUILD)/%.o: src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/tests/%.o: tests/%.cpp
+	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(SQLITE_OBJ): $(SQLITE_SRC)
-	mkdir -p $(dir $@)
+	@mkdir -p $(dir $@)
 	$(CC) $(SQLITE_CFLAGS) -c $< -o $@
 
-build/appres.o: $(RES)
-	mkdir -p build
+$(BUILD)/appres.o: $(RES)
+	@mkdir -p $(BUILD)
 	$(WINDRES) $(RES) -O coff -o $@
+
+$(TEST_BIN): $(LIB_OBJ) $(TEST_OBJ) $(SQLITE_OBJ)
+	$(CXX) $(CXXFLAGS) $(LIB_OBJ) $(TEST_OBJ) $(SQLITE_OBJ) -o $@ $(LDFLAGS) $(LDLIBS)
+
+test: $(TEST_BIN)
+	./$(TEST_BIN)
 
 release: $(TARGET)
 	rm -rf $(RELEASE_DIR)
@@ -93,22 +119,21 @@ clean:
 fclean: clean
 	rm -f $(TARGET)
 	rm -rf $(RELEASE_DIR)
-	rm -f app.db
+	rm -f app.db app.db-wal app.db-shm
 
 re: fclean all
 
 print:
 	@echo UNAME_S=$(UNAME_S)
+	@echo BUILD=$(BUILD)
 	@echo TARGET=$(TARGET)
-	@echo CONF_FILE=$(CONF_FILE)
 	@echo CXXFLAGS=$(CXXFLAGS)
 	@echo SQLITE_CFLAGS=$(SQLITE_CFLAGS)
 	@echo LDFLAGS=$(LDFLAGS)
 	@echo LDLIBS=$(LDLIBS)
-	@echo RES=$(RES)
-	@echo RES_OBJ=$(RES_OBJ)
-	@echo SQLITE_OBJ=$(SQLITE_OBJ)
+	@echo SRC=$(SRC)
+	@echo TEST_SRC=$(TEST_SRC)
 
--include $(OBJ:.o=.d) $(SQLITE_OBJ:.o=.d)
+-include $(OBJ:.o=.d) $(TEST_OBJ:.o=.d) $(SQLITE_OBJ:.o=.d)
 
-.PHONY: all clean fclean re print release
+.PHONY: all test clean fclean re print release

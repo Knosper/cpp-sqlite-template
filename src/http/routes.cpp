@@ -4,11 +4,22 @@
 #include "util/logger.hpp"
 
 #include <exception>
+#include <nlohmann/json.hpp>
 
 // Returns true if 'path' refers to the API namespace ("/api" or "/api/...").
 static bool is_api_path(const std::string& path)
 {
     return path == "/api" || path.compare(0, 5, "/api/") == 0;
+}
+
+static std::string health_to_json(const HealthResult& health)
+{
+    nlohmann::json j;
+    j["status"]  = to_string(health.app_status);
+    j["checks"]  = {{"database", to_string(health.database_status)},
+                    {"feature", to_string(health.feature_status)}};
+    j["message"] = health.message;
+    return j.dump();
 }
 
 // NOTE: The lambdas below capture the services by reference.
@@ -17,10 +28,10 @@ static void register_api_routes(httplib::Server& svr, DashboardService& dashboar
                                 HealthService& health_svc)
 {
     svr.Get("/api/health", [&health_svc](const httplib::Request&, httplib::Response& res)
-            { set_json_response(res, http_status::OK, health_svc.get_health_json()); });
+            { set_json_response(res, http_status::OK, health_to_json(health_svc.check())); });
 
     svr.Get("/api/dashboard", [&dashboard_svc](const httplib::Request&, httplib::Response& res)
-            { set_json_response(res, http_status::OK, dashboard_svc.get_dashboard_json()); });
+            { set_json_response(res, http_status::OK, dashboard_svc.get_dashboard().dump()); });
 }
 
 // Every handler exception is logged as "<METHOD> <path> failed: <what>" and
@@ -67,7 +78,7 @@ static void register_static_routes(httplib::Server& svr, const std::string& web_
         log_warn("Web directory not found: " + web_dir + " - static files disabled");
 }
 
-void register_routes(httplib::Server& svr, AppContext& ctx, DashboardService& dashboard_svc,
+void register_routes(httplib::Server& svr, const AppContext& ctx, DashboardService& dashboard_svc,
                      HealthService& health_svc)
 {
     register_api_routes(svr, dashboard_svc, health_svc);

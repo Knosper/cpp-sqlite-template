@@ -1,11 +1,23 @@
 #include "app/config.hpp"
 #include "app/paths.hpp"
 #include "util/logger.hpp"
-#include "util/path_utils.hpp"
 
+#include <filesystem>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
+
+namespace fs = std::filesystem;
+
+// Resolves p against base_dir unless it is already absolute.
+static std::string resolve_path(const fs::path& base_dir, const std::string& p)
+{
+    fs::path path(p);
+    if (path.is_relative())
+        path = base_dir / path;
+    return path.lexically_normal().string();
+}
 
 static std::string trim(const std::string& s)
 {
@@ -60,7 +72,15 @@ static void parse_line(const std::string& line, int line_num,
 }
 
 // Applies a single key/value pair to the config struct.
-static void apply_config_value(AppConfig& cfg, const std::string& config_dir,
+static LogLevel parse_level(const std::string& value, int line_num)
+{
+    std::optional<LogLevel> level = parse_log_level(value);
+    if (!level)
+        throw config_error(line_num, "invalid log_level '" + value + "' (debug|info|warn|error)");
+    return *level;
+}
+
+static void apply_config_value(AppConfig& cfg, const fs::path& config_dir,
                                const std::string& key, const std::string& value,
                                int line_num)
 {
@@ -79,7 +99,7 @@ static void apply_config_value(AppConfig& cfg, const std::string& config_dir,
             cfg.web_dir = resolve_path(config_dir, value);
     }
     else if (key == "log_level")
-        cfg.log_level = value;
+        cfg.log_level = parse_level(value, line_num);
     else if (key == "log_file")
     {
         if (!value.empty())
@@ -87,21 +107,21 @@ static void apply_config_value(AppConfig& cfg, const std::string& config_dir,
         else
             cfg.log_file.clear();
     }
+    else
+        log_warn("Config line " + std::to_string(line_num) + ": unknown key '" + key +
+                 "' ignored");
 }
 
 static AppConfig make_default_config()
 {
     AppConfig cfg;
-    cfg.host      = "127.0.0.1";
-    cfg.port      = 8080;
-    std::string base = get_executable_dir();
-    cfg.db_path   = join_path(base, "app.db");
-    cfg.web_dir   = join_path(base, "resources/web");
-    cfg.log_level = "info";
+    fs::path  base = get_executable_dir();
+    cfg.db_path    = (base / "app.db").string();
+    cfg.web_dir    = (base / "resources" / "web").string();
     return cfg;
 }
 
-static void parse_config_file(std::ifstream& file, const std::string& config_dir, AppConfig& cfg)
+static void parse_config_file(std::ifstream& file, const fs::path& config_dir, AppConfig& cfg)
 {
     std::string line;
     int line_num = 0;
@@ -133,6 +153,6 @@ AppConfig load_config(const std::string& path)
     // Resolve the config path to absolute so that relative sub-paths inside
     // the config file are always anchored to the config file's directory,
     // never to the current working directory at request time.
-    parse_config_file(file, dir_of(to_absolute_path(path)), cfg);
+    parse_config_file(file, fs::absolute(path).parent_path(), cfg);
     return cfg;
 }

@@ -4,7 +4,7 @@
 #include "database.hpp"
 #include <nlohmann/json.hpp>
 
-// REQUIRES: caller holds Database::lock() for the duration of this call.
-nlohmann::json build_dashboard_json(Database& db);
+// Reads the dashboard payload (stats, data, hosts, ports).  Throws DbError.
+nlohmann::json build_dashboard_json(Connection& conn);
 
 #endif

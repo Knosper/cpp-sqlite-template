@@ -10,13 +10,15 @@
 class Server
 {
 private:
-    httplib::Server svr;
+    httplib::Server  svr;
     DashboardService dashboard_svc;
-    HealthService health_svc;
+    HealthService    health_svc;
 
 public:
-    Server(AppContext& ctx);
+    explicit Server(const AppContext& ctx);
     bool bind(const std::string& host, int port);
+    // Binds to a free port chosen by the OS and returns it (-1 on failure).
+    int  bind_to_any_port(const std::string& host);
     bool listen();
     void stop();
 };

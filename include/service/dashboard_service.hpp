@@ -2,13 +2,15 @@
 #define SERVICE_DASHBOARD_SERVICE_HPP
 
 #include "db/database.hpp"
-#include <string>
+#include <nlohmann/json.hpp>
 
 class DashboardService
 {
 public:
     explicit DashboardService(Database& db);
-    std::string get_dashboard_json() const;
+
+    // Returns the dashboard payload.  Throws DbError on database errors.
+    nlohmann::json get_dashboard() const;
 
 private:
     Database& db_;

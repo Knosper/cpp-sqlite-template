@@ -1,42 +1,40 @@
 #include "platform.hpp"
 #include "app/paths.hpp"
-#include "util/path_utils.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <limits.h>
-#include <stdlib.h>
-#else
-#include <unistd.h>
-#include <limits.h>
 #endif
 
-std::string get_executable_dir()
+namespace fs = std::filesystem;
+
+static fs::path executable_path()
 {
 #ifdef _WIN32
-    char buf[MAX_PATH];
-    DWORD len = GetModuleFileNameA(NULL, buf, MAX_PATH);
+    wchar_t buf[MAX_PATH];
+    DWORD   len = GetModuleFileNameW(NULL, buf, MAX_PATH);
     if (len == 0 || len == MAX_PATH)
-        return ".";
-    std::string path(buf, len);
+        return {};
+    return fs::path(std::wstring(buf, len));
 #elif defined(__APPLE__)
-    char buf[PATH_MAX];
+    char     buf[PATH_MAX];
     uint32_t size = sizeof(buf);
     if (_NSGetExecutablePath(buf, &size) != 0)
-        return ".";
-    char resolved[PATH_MAX];
-    if (realpath(buf, resolved) == nullptr)
-        return ".";
-    std::string path(resolved);
+        return {};
+    return fs::path(buf);
 #else
-    char buf[PATH_MAX];
-    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-    if (len <= 0)
-        return ".";
-    buf[len] = '\0';
-    std::string path(buf);
+    std::error_code ec;
+    return fs::read_symlink("/proc/self/exe", ec);
 #endif
-    return dir_of(path);
+}
+
+fs::path get_executable_dir()
+{
+    std::error_code ec;
+    fs::path exe = fs::canonical(executable_path(), ec);
+    if (ec || exe.empty())
+        return ".";
+    return exe.parent_path();
 }

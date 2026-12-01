@@ -1,87 +1,63 @@
 #include "db/dashboard_repository.hpp"
-#include "db/sqlite_helpers.hpp"
-#include <nlohmann/json.hpp>
-#include <sqlite3.h>
-#include <string>
+#include "db/statement.hpp"
 
-// Executes sql against db, calls row_fn for each result row, and returns a JSON array.
-static nlohmann::json build_json_array(Database& db, const char* sql,
-                                       nlohmann::json (*row_fn)(sqlite3_stmt*))
+// Runs sql and converts every result row with row_fn into a JSON array.
+static nlohmann::json build_json_array(Connection& conn, const char* sql,
+                                       nlohmann::json (*row_fn)(const Statement&))
 {
     nlohmann::json arr = nlohmann::json::array();
-    sqlite3_stmt* stmt = db_prepare(db, sql);
-    if (!stmt)
-        return arr;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    Statement stmt(conn, sql);
+    while (stmt.step())
         arr.push_back(row_fn(stmt));
-    sqlite3_finalize(stmt);
     return arr;
 }
 
-static nlohmann::json data_row_to_json(sqlite3_stmt* stmt)
+static nlohmann::json data_row_to_json(const Statement& stmt)
 {
-    return {{"id", sqlite3_column_int(stmt, 0)},
-            {"target", col_text(stmt, 1)},
-            {"status", col_text(stmt, 2)},
-            {"created_at", col_text(stmt, 3)}};
+    return {{"id", stmt.column_int64(0)},
+            {"target", stmt.column_text(1)},
+            {"status", stmt.column_text(2)},
+            {"created_at", stmt.column_text(3)}};
 }
 
-static nlohmann::json host_row_to_json(sqlite3_stmt* stmt)
+static nlohmann::json host_row_to_json(const Statement& stmt)
 {
-    return {{"id", sqlite3_column_int(stmt, 0)},
-            {"ip", col_text(stmt, 1)},
-            {"name", col_text(stmt, 2)}};
+    return {
+        {"id", stmt.column_int64(0)}, {"ip", stmt.column_text(1)}, {"name", stmt.column_text(2)}};
 }
 
-static nlohmann::json port_row_to_json(sqlite3_stmt* stmt)
+static nlohmann::json port_row_to_json(const Statement& stmt)
 {
-    return {{"id", sqlite3_column_int(stmt, 0)},
-            {"host", col_text(stmt, 1)},
-            {"port", sqlite3_column_int(stmt, 2)},
-            {"service", col_text(stmt, 3)}};
+    return {{"id", stmt.column_int64(0)},
+            {"host", stmt.column_text(1)},
+            {"port", stmt.column_int(2)},
+            {"service", stmt.column_text(3)}};
 }
 
-static nlohmann::json build_data_json(Database& db)
+static nlohmann::json build_stats_json(Connection& conn)
 {
-    return build_json_array(db,
-                            "SELECT id, target, status, created_at "
-                            "FROM data ORDER BY id DESC LIMIT 20;",
-                            data_row_to_json);
+    return {{"hosts", query_int(conn, "SELECT COUNT(*) FROM hosts;")},
+            {"ports", query_int(conn, "SELECT COUNT(*) FROM ports;")},
+            {"services", query_int(conn, "SELECT COUNT(DISTINCT service) FROM ports "
+                                         "WHERE service IS NOT NULL AND service != '';")},
+            {"lastData", query_text(conn, "SELECT COALESCE((SELECT created_at FROM data "
+                                          "ORDER BY id DESC LIMIT 1), '');")}};
 }
 
-static nlohmann::json build_hosts_json(Database& db)
+nlohmann::json build_dashboard_json(Connection& conn)
 {
-    return build_json_array(db,
-                            "SELECT id, ip, name "
-                            "FROM hosts ORDER BY id DESC LIMIT 50;",
-                            host_row_to_json);
-}
-
-static nlohmann::json build_ports_json(Database& db)
-{
-    return build_json_array(db,
-                            "SELECT ports.id, hosts.ip, ports.port, ports.service "
-                            "FROM ports "
-                            "LEFT JOIN hosts ON hosts.id = ports.host_id "
-                            "ORDER BY ports.id DESC LIMIT 100;",
-                            port_row_to_json);
-}
-
-nlohmann::json build_dashboard_json(Database& db)
-{
-    int hosts = db_query_int(db, "SELECT COUNT(*) FROM hosts;");
-    int ports = db_query_int(db, "SELECT COUNT(*) FROM ports;");
-    int services = db_query_int(
-        db,
-        "SELECT COUNT(DISTINCT service) FROM ports WHERE service IS NOT NULL AND service != '';");
-    std::string last_data =
-        db_query_text(db, "SELECT created_at FROM data ORDER BY id DESC LIMIT 1;");
-
     nlohmann::json j;
-    j["stats"] = {
-        {"hosts", hosts}, {"ports", ports}, {"services", services}, {"lastData", last_data}};
-    j["data"] = build_data_json(db);
-    j["hosts"] = build_hosts_json(db);
-    j["ports"] = build_ports_json(db);
+    j["stats"] = build_stats_json(conn);
+    j["data"] = build_json_array(conn,
+                                 "SELECT id, target, status, created_at "
+                                 "FROM data ORDER BY id DESC LIMIT 20;",
+                                 data_row_to_json);
+    j["hosts"] = build_json_array(conn, "SELECT id, ip, name FROM hosts ORDER BY id DESC LIMIT 50;",
+                                  host_row_to_json);
+    j["ports"] = build_json_array(conn,
+                                  "SELECT ports.id, hosts.ip, ports.port, ports.service "
+                                  "FROM ports LEFT JOIN hosts ON hosts.id = ports.host_id "
+                                  "ORDER BY ports.id DESC LIMIT 100;",
+                                  port_row_to_json);
     return j;
 }

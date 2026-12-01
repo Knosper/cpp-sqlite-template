@@ -76,7 +76,7 @@ void enable_file_logging(const std::string& path)
         std::cerr << "logger: failed to open log file: " << path << "\n";
 }
 
-LogLevel parse_log_level(const std::string& value)
+std::optional<LogLevel> parse_log_level(const std::string& value)
 {
     std::string lower = value;
     std::transform(lower.begin(), lower.end(), lower.begin(),
@@ -85,7 +85,7 @@ LogLevel parse_log_level(const std::string& value)
     if (lower == "info")  return LogLevel::INFO;
     if (lower == "warn")  return LogLevel::WARN;
     if (lower == "error") return LogLevel::ERROR;
-    return LogLevel::INFO;
+    return std::nullopt;
 }
 
 void log_debug(const std::string& message) { write_log(LogLevel::DEBUG, message); }

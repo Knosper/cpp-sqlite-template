@@ -9,13 +9,12 @@
 #include "app/paths.hpp"
 #include "app/shutdown_controller.hpp"
 #include "util/logger.hpp"
-#include "util/path_utils.hpp"
 
 // Returns false if the caller should exit with 0 (e.g. --help printed).
 // Throws on parse error.  Sets config_path on success.
 static bool parse_cli(int argc, char* argv[], std::string& config_path)
 {
-    const std::string DEFAULT_CONFIG = join_path(get_executable_dir(), "conf.ini");
+    const std::string DEFAULT_CONFIG = (get_executable_dir() / "conf.ini").string();
 
     cxxopts::Options options("app", "Local app server");
     options.add_options()("c,config", "Path to config file",
@@ -36,7 +35,7 @@ static bool parse_cli(int argc, char* argv[], std::string& config_path)
 
 static void init_logging(const AppConfig& config)
 {
-    set_log_level(parse_log_level(config.log_level));
+    set_log_level(config.log_level);
     if (!config.log_file.empty())
         enable_file_logging(config.log_file);
 }
@@ -83,7 +82,10 @@ int main(int argc, char* argv[])
 
         init_logging(config);
         Database db(config.db_path);
-        init_schema(db);
+        {
+            Connection conn = db.connect();
+            init_schema(conn);
+        }
         AppContext ctx{config, db};
         Server server(ctx);
         ShutdownController shutdown;

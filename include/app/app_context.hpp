@@ -6,8 +6,8 @@
 
 struct AppContext
 {
-    AppConfig& config;
-    Database& db;
+    const AppConfig& config;
+    Database&        db;
 };
 
 #endif

@@ -1,4 +1,4 @@
-cpp-sqlite-template is a lightweight C++14 template for building local web-based tools with an embedded SQLite database and HTTP API.
+cpp-sqlite-template is a lightweight C++17 template for building local web-based tools with an embedded SQLite database and HTTP API.
 
 ## Use Cases
 
@@ -21,10 +21,11 @@ This template is useful for:
 ## Architecture
 
 * **app/** – Runtime configuration and filesystem path resolution
-* **db/** – SQLite wrapper with RAII semantics
+* **db/** – SQLite wrapper: `Database` (owns the connection), `Connection` (locked access), `Statement` (RAII prepared statement)
 * **http/** – HTTP server and API endpoints
 * **feature/** – Optional external feature integration hooks
-* **health/** – System status checks
+* **service/** – Application logic used by the HTTP routes (dashboard, health checks)
+* **health/** – Health status types
 
 ## Extending
 
@@ -38,11 +39,37 @@ To add new features:
 The project follows a simple flow:
 DB → Service → HTTP → Frontend
 
+### Database access
+
+The single SQLite connection is shared by all HTTP worker threads. It can only
+be reached through a `Connection`, which holds the database mutex while it
+exists, so forgetting the lock is a compile error rather than a race:
+
+```cpp
+nlohmann::json HostService::list_hosts() const
+{
+    Connection conn = db_.connect();              // locks
+    Statement stmt(conn, "SELECT id, ip FROM hosts WHERE id > ?;");
+    stmt.bind(1, 10);
+    nlohmann::json out = nlohmann::json::array();
+    while (stmt.step())                           // throws DbError on SQL errors
+        out.push_back({{"id", stmt.column_int64(0)}, {"ip", stmt.column_text(1)}});
+    return out;
+}                                                 // statement finalized, lock released
+```
+
+SQL errors are thrown as `DbError` (with the SQLite message). Route handlers
+do not need their own try/catch: the server logs the error and answers with a
+JSON 500 (see *API Error Format*).
+
+The connection is opened with `foreign_keys=ON`, `journal_mode=WAL` and a 5 s
+busy timeout.
+
 ## Building
 
 ### Requirements
 
-* C++14 compatible compiler (g++, clang++, or MinGW)
+* C++17 compatible compiler (g++ 9+, clang++ 9+, or MinGW-w64 GCC 9+)
 * make
 
 (Note: SQLite is bundled via `third_party/sqlite3`)
@@ -55,7 +82,21 @@ make
 
 # Release build for the current platform (binary, web assets, default conf.ini in ./release)
 make release
+
+# Unoptimised build with debug info
+make DEBUG=1
+
+# Unit and HTTP tests (doctest, in third_party/doctest)
+make test
+
+# Tests under sanitizers
+make test SANITIZE=address,undefined
+make test SANITIZE=thread
 ```
+
+New `.cpp` files under `src/` and `tests/` are picked up automatically. Each
+variant builds into its own directory under `build/`; run `make re` after
+switching variants so `./app` is relinked.
 
 ## Running
 
@@ -152,7 +193,7 @@ Returns aggregated data, hosts, ports, and statistics.
 {
   "status": "error",
   "type": "internal_error",
-  "message": "Failed to load dashboard data"
+  "message": "An unexpected error occurred"
 }
 ```
 
@@ -190,6 +231,12 @@ This project includes the following third-party components:
 - License: MIT License
 - Source: https://github.com/jarro2783/cxxopts
 - Local path: third_party/cxxopts/cxxopts.hpp
+
+## doctest
+
+- License: MIT License
+- Source: https://github.com/doctest/doctest (v2.4.11)
+- Local path: third_party/doctest/doctest.h (tests only)
 
 ## SQLite
 
