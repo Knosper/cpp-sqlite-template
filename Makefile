@@ -15,8 +15,8 @@ UNAME_S := $(shell uname -s)
 comma := ,
 ifdef SANITIZE
 # GCC's -Wmaybe-uninitialized gives false positives in libstdc++ (std::regex)
-# under sanitizer instrumentation, so it is not fatal in these builds.
-OPT = -O1 -g -fno-omit-frame-pointer -fsanitize=$(SANITIZE) -Wno-error=maybe-uninitialized
+# under sanitizer instrumentation, so it is switched off in these builds.
+OPT = -O1 -g -fno-omit-frame-pointer -fsanitize=$(SANITIZE) -Wno-maybe-uninitialized
 BUILD = build/san-$(subst $(comma),-,$(SANITIZE))
 LDFLAGS_SAN = -fsanitize=$(SANITIZE)
 else ifdef DEBUG
