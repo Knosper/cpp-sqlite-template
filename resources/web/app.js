@@ -1,26 +1,9 @@
-function createDefaultDashboardData() {
-  return {
-    stats: {
-      hosts: 0,
-      ports: 0,
-      services: 0,
-      lastData: "",
-    },
-    data: [],
-    hosts: [],
-    ports: [],
-  };
-}
-
-let data = createDefaultDashboardData();
-
 function normalizeDashboardPayload(payload) {
-  if (!payload || typeof payload !== "object") {
-    return createDefaultDashboardData();
-  }
-
+  const safePayload = payload && typeof payload === "object" ? payload : {};
   const stats =
-    payload.stats && typeof payload.stats === "object" ? payload.stats : {};
+    safePayload.stats && typeof safePayload.stats === "object"
+      ? safePayload.stats
+      : {};
 
   return {
     stats: {
@@ -29,26 +12,36 @@ function normalizeDashboardPayload(payload) {
       services: Number.isFinite(stats.services) ? stats.services : 0,
       lastData: typeof stats.lastData === "string" ? stats.lastData : "",
     },
-    data: Array.isArray(payload.data) ? payload.data : [],
-    hosts: Array.isArray(payload.hosts) ? payload.hosts : [],
-    ports: Array.isArray(payload.ports) ? payload.ports : [],
+    data: Array.isArray(safePayload.data) ? safePayload.data : [],
+    hosts: Array.isArray(safePayload.hosts) ? safePayload.hosts : [],
+    ports: Array.isArray(safePayload.ports) ? safePayload.ports : [],
   };
 }
 
-async function checkHealth() {
+let data = normalizeDashboardPayload(null);
+
+// Fetches JSON from url. Returns the payload, or null after reporting the
+// failure via showApiError (httpErrorMessage(status) for non-2xx responses).
+async function fetchJson(url, httpErrorMessage) {
   try {
-    const res = await fetch("/api/health");
-
+    const res = await fetch(url);
     if (!res.ok) {
-      showApiError(`Healthcheck failed: HTTP error (status ${res.status})`);
-      return;
+      showApiError(httpErrorMessage(res.status));
+      return null;
     }
-
-    const payload = await res.json();
-    renderHealthStatus(payload);
+    return await res.json();
   } catch (error) {
     showApiError("Backend not reachable", error);
+    return null;
   }
+}
+
+async function checkHealth() {
+  const payload = await fetchJson(
+    "/api/health",
+    (status) => `Healthcheck failed: HTTP error (status ${status})`,
+  );
+  if (payload) renderHealthStatus(payload);
 }
 
 function showApiError(message, error = null) {
@@ -61,7 +54,6 @@ function showApiError(message, error = null) {
   if (statusEl) statusEl.textContent = "API Status: failed";
 
   if (banner) {
-    banner.classList.remove("hidden");
     banner.className = "status-banner status-error";
     banner.textContent = message;
   }
@@ -104,130 +96,95 @@ function renderHealthStatus(payload) {
     typeof safePayload.message === "string" ? safePayload.message : "";
 
   statusEl.textContent = `API Status: ${status} | DB: ${db} | Feature: ${feature}`;
-  banner.classList.remove("hidden");
   applyBannerStatus(banner, status, message);
 }
 
 async function loadDashboard() {
-  try {
-    const res = await fetch("/api/dashboard");
+  const payload = await fetchJson(
+    "/api/dashboard",
+    (status) => `Failed to load dashboard data: HTTP ${status}`,
+  );
+  if (!payload) return;
 
-    if (!res.ok) {
-      showApiError(`Failed to load dashboard data: HTTP ${res.status}`);
-      return;
-    }
-
-    const payload = await res.json();
-
-    data = normalizeDashboardPayload(payload);
-    renderAll();
-  } catch (error) {
-    showApiError("Backend not reachable", error);
-  }
+  data = normalizeDashboardPayload(payload);
+  renderAll();
 }
 
 function renderStats() {
-  const hostCount = document.getElementById("hostCount");
-  const portCount = document.getElementById("portCount");
-  const serviceCount = document.getElementById("serviceCount");
-  const lastData = document.getElementById("data");
-  const stats = data.stats && typeof data.stats === "object" ? data.stats : {};
+  const { stats } = data;
+  const fields = {
+    hostCount: stats.hosts,
+    portCount: stats.ports,
+    serviceCount: stats.services,
+    data: stats.lastData || "-",
+  };
 
-  if (hostCount) hostCount.textContent = stats.hosts ?? 0;
-  if (portCount) portCount.textContent = stats.ports ?? 0;
-  if (serviceCount) serviceCount.textContent = stats.services ?? 0;
-  if (lastData) lastData.textContent = stats.lastData || "-";
+  Object.entries(fields).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  });
+}
+
+// Appends one row of <span> cells to container. Cells are set via textContent,
+// so API values are never parsed as HTML.
+function appendRow(container, rowClass, cells) {
+  const row = document.createElement("div");
+  row.className = rowClass;
+  cells.forEach(([text, cellClass]) => {
+    const span = document.createElement("span");
+    if (cellClass) span.className = cellClass;
+    span.textContent = text;
+    row.appendChild(span);
+  });
+  container.appendChild(row);
+}
+
+// Fills the element with the given id: optional header row, then one row per
+// item (toCells(item) -> [[text, className?], ...]), or emptyCells if no items.
+function renderList(id, items, { rowClass, header, emptyCells, toCells }) {
+  const container = document.getElementById(id);
+  if (!container) return;
+
+  container.replaceChildren();
+  if (header) appendRow(container, `${rowClass} table-header`, header);
+
+  if (!items.length) {
+    appendRow(container, rowClass, emptyCells);
+    return;
+  }
+  items.forEach((item) => appendRow(container, rowClass, toCells(item)));
 }
 
 function renderFeatures() {
-  const featureList = document.getElementById("featureList");
-  if (!featureList) return;
-
-  const entries = Array.isArray(data.data) ? data.data : [];
-  featureList.innerHTML = "";
-
-  if (!entries.length) {
-    featureList.innerHTML = `<div class="list-item"><span>No entries</span></div>`;
-    return;
-  }
-
-  entries.forEach((feature) => {
-    const row = document.createElement("div");
-    row.className = "list-item";
-    row.innerHTML = `
-            <span>#${feature.id} - ${feature.target}</span>
-            <span class="muted">${feature.status}</span>
-        `;
-    featureList.appendChild(row);
+  renderList("featureList", data.data, {
+    rowClass: "list-item",
+    emptyCells: [["No entries"]],
+    toCells: (feature) => [
+      [`#${feature.id} - ${feature.target}`],
+      [feature.status, "muted"],
+    ],
   });
 }
 
 function renderHosts() {
-  const hostList = document.getElementById("hostList");
-  if (!hostList) return;
-
-  const hosts = Array.isArray(data.hosts) ? data.hosts : [];
-  hostList.innerHTML = "";
-
-  if (!hosts.length) {
-    hostList.innerHTML = `<div class="list-item"><span>No entries</span></div>`;
-    return;
-  }
-
-  hosts.forEach((host) => {
-    const row = document.createElement("div");
-    row.className = "list-item";
-    row.innerHTML = `
-            <span>${host.name || "-"}</span>
-            <span class="muted">${host.ip || "-"}</span>
-        `;
-    hostList.appendChild(row);
+  renderList("hostList", data.hosts, {
+    rowClass: "list-item",
+    emptyCells: [["No entries"]],
+    toCells: (host) => [[host.name || "-"], [host.ip || "-", "muted"]],
   });
 }
 
-function renderPortsHeader(portTable) {
-  if (!portTable) return;
-
-  portTable.innerHTML = `
-        <div class="table-row table-header">
-            <span>Host</span>
-            <span>Port</span>
-            <span>Service</span>
-        </div>
-    `;
-}
-
-function appendPortRow(portTable, entry) {
-  const row = document.createElement("div");
-  row.className = "table-row";
-  row.innerHTML = `
-        <span>${entry.host || "-"}</span>
-        <span>${entry.port ?? "-"}</span>
-        <span>${entry.service || "-"}</span>
-    `;
-  portTable.appendChild(row);
-}
-
 function renderPorts() {
-  const portTable = document.getElementById("portTable");
-  if (!portTable) return;
-
-  const ports = Array.isArray(data.ports) ? data.ports : [];
-  renderPortsHeader(portTable);
-
-  if (!ports.length) {
-    const row = document.createElement("div");
-    row.className = "table-row";
-    row.innerHTML = `
-            <span>-</span>
-            <span>-</span>
-            <span>No entries</span>
-        `;
-    portTable.appendChild(row);
-    return;
-  }
-
-  ports.forEach((entry) => appendPortRow(portTable, entry));
+  renderList("portTable", data.ports, {
+    rowClass: "table-row",
+    header: [["Host"], ["Port"], ["Service"]],
+    emptyCells: [["-"], ["-"], ["No entries"]],
+    toCells: (entry) => [
+      [entry.host || "-"],
+      [entry.port ?? "-"],
+      [entry.service || "-"],
+    ],
+  });
 }
 
 function renderAll() {

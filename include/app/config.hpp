@@ -13,7 +13,6 @@ struct AppConfig
     std::string log_file;
 };
 
-AppConfig make_default_config();
 AppConfig load_config(const std::string& path);
 
 #endif

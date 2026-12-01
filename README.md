@@ -53,14 +53,8 @@ DB → Service → HTTP → Frontend
 # Standard build
 make
 
-# Portable release build (platform-aware alias)
+# Release build for the current platform (binary, web assets, default conf.ini in ./release)
 make release
-
-# Explicit Linux release build
-make release-linux
-
-# Explicit Windows release build (MinGW/MSYS/Cygwin only)
-make release-windows
 ```
 
 ## Running

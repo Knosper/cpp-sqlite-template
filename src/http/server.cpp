@@ -1,7 +1,7 @@
 #include "http/server.hpp"
 #include "http/routes.hpp"
 
-Server::Server(AppContext& ctx) : ctx(ctx), dashboard_svc(ctx.db), health_svc(ctx.db)
+Server::Server(AppContext& ctx) : dashboard_svc(ctx.db), health_svc(ctx.db)
 {
     register_routes(svr, ctx, dashboard_svc, health_svc);
 }
