@@ -5,7 +5,10 @@ HealthService::HealthService(Database& db) : db_(db) {}
 
 std::string HealthService::get_health_json() const
 {
-    auto db_lock = db_.lock();
-    HealthResult health = get_health_result(db_);
+    HealthResult health;
+    {
+        auto db_lock = db_.lock();
+        health = get_health_result(db_);
+    }
     return build_health_json(health);
 }

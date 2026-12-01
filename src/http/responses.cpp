@@ -1,10 +1,11 @@
 #include "http/responses.hpp"
 #include <nlohmann/json.hpp>
+#include <utility>
 
-void set_json_response(httplib::Response& res, int status, const std::string& body)
+void set_json_response(httplib::Response& res, int status, std::string body)
 {
     res.status = status;
-    res.set_content(body, "application/json");
+    res.set_content(std::move(body), "application/json");
 }
 
 void set_json_error(httplib::Response& res,

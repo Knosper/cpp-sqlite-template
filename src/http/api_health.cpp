@@ -66,7 +66,6 @@ HealthResult get_health_result(Database& db)
 
     result.database_status = check_database_health(db.get());
     result.feature_status = check_feature_health();
-    result.message = "";
 
     resolve_app_status(result);
 

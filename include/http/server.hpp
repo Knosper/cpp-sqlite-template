@@ -11,7 +11,6 @@ class Server
 {
 private:
     httplib::Server svr;
-    AppContext& ctx;
     DashboardService dashboard_svc;
     HealthService health_svc;
 

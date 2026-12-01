@@ -5,7 +5,7 @@
 #include "httplib/httplib.h"
 #include <string>
 
-void set_json_response(httplib::Response& res, int status, const std::string& body);
+void set_json_response(httplib::Response& res, int status, std::string body);
 
 void set_json_error(httplib::Response& res,
                     int status,

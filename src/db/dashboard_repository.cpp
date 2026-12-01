@@ -67,7 +67,7 @@ static nlohmann::json build_ports_json(Database& db)
                             port_row_to_json);
 }
 
-std::string build_dashboard_json(Database& db)
+nlohmann::json build_dashboard_json(Database& db)
 {
     int hosts = db_query_int(db, "SELECT COUNT(*) FROM hosts;");
     int ports = db_query_int(db, "SELECT COUNT(*) FROM ports;");
@@ -83,5 +83,5 @@ std::string build_dashboard_json(Database& db)
     j["data"] = build_data_json(db);
     j["hosts"] = build_hosts_json(db);
     j["ports"] = build_ports_json(db);
-    return j.dump();
+    return j;
 }

@@ -3,7 +3,6 @@
 #include "util/logger.hpp"
 #include "util/path_utils.hpp"
 
-#include <cctype>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -18,27 +17,31 @@ static std::string trim(const std::string& s)
     return s.substr(start, end - start + 1);
 }
 
+static std::runtime_error config_error(int line_num, const std::string& msg)
+{
+    return std::runtime_error("Config parse error on line " + std::to_string(line_num) + ": " +
+                              msg);
+}
+
 // Parses and validates a port number string; throws on invalid input.
 static int parse_port(const std::string& value, int line_num)
 {
+    int p = 0;
     try
     {
-        int p = std::stoi(value);
-        if (p < 1 || p > 65535)
-            throw std::runtime_error("Config parse error on line " +
-                                     std::to_string(line_num) + ": port out of range (1-65535)");
-        return p;
+        p = std::stoi(value);
     }
     catch (const std::invalid_argument&)
     {
-        throw std::runtime_error("Config parse error on line " +
-                                 std::to_string(line_num) + ": invalid port value");
+        throw config_error(line_num, "invalid port value");
     }
     catch (const std::out_of_range&)
     {
-        throw std::runtime_error("Config parse error on line " +
-                                 std::to_string(line_num) + ": port out of range (1-65535)");
+        p = 0; // reported as out of range below
     }
+    if (p < 1 || p > 65535)
+        throw config_error(line_num, "port out of range (1-65535)");
+    return p;
 }
 
 // Splits a non-comment config line into key and value; throws on malformed input.
@@ -47,15 +50,13 @@ static void parse_line(const std::string& line, int line_num,
 {
     size_t eq = line.find('=');
     if (eq == std::string::npos)
-        throw std::runtime_error("Config parse error on line " +
-                                 std::to_string(line_num) + ": missing '='");
+        throw config_error(line_num, "missing '='");
 
     key   = trim(line.substr(0, eq));
     value = trim(line.substr(eq + 1));
 
     if (key.empty())
-        throw std::runtime_error("Config parse error on line " +
-                                 std::to_string(line_num) + ": empty key");
+        throw config_error(line_num, "empty key");
 }
 
 // Applies a single key/value pair to the config struct.
@@ -88,7 +89,7 @@ static void apply_config_value(AppConfig& cfg, const std::string& config_dir,
     }
 }
 
-AppConfig make_default_config()
+static AppConfig make_default_config()
 {
     AppConfig cfg;
     cfg.host      = "127.0.0.1";
@@ -97,7 +98,6 @@ AppConfig make_default_config()
     cfg.db_path   = join_path(base, "app.db");
     cfg.web_dir   = join_path(base, "resources/web");
     cfg.log_level = "info";
-    cfg.log_file  = "";
     return cfg;
 }
 

@@ -1,5 +1,6 @@
 #include "platform.hpp"
 #include "app/paths.hpp"
+#include "util/path_utils.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -37,8 +38,5 @@ std::string get_executable_dir()
     buf[len] = '\0';
     std::string path(buf);
 #endif
-    std::string::size_type pos = path.find_last_of("/\\");
-    if (pos == std::string::npos)
-        return ".";
-    return path.substr(0, pos);
+    return dir_of(path);
 }
